@@ -16,10 +16,10 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: "1.11.4"
           terraform_wrapper: false
@@ -53,3 +53,39 @@ jobs:
           format: "table"
           exit-code: "0"
           severity: "MEDIUM,HIGH,CRITICAL"
+
+  terraform-plan-dev:
+    name: AWS OIDC Auth & Terraform Plan (dev)
+    needs: validate-and-scan
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+          role-session-name: GitHubActions-TerraformPlan
+          mask-aws-account-id: true
+
+      - name: Verify Passwordless AWS Identity
+        run: aws sts get-caller-identity
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.11.4"
+          terraform_wrapper: false
+
+      - name: Terraform Init (dev S3 Backend)
+        run: terraform -chdir=environments/dev init -input=false
+
+      - name: Terraform Plan (dev Read-Only)
+        run: terraform -chdir=environments/dev plan -no-color -input=false
