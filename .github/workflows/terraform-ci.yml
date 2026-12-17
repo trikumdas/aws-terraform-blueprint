@@ -88,4 +88,4 @@ jobs:
         run: terraform -chdir=environments/dev init -input=false
 
       - name: Terraform Plan (dev Read-Only)
-        run: terraform -chdir=environments/dev plan -no-color -input=false
+        run: terraform -chdir=environments/dev plan -var-file=terraform.tfvars.example -no-color -input=false
